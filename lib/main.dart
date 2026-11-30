@@ -167,7 +167,7 @@ class AppProvider extends ChangeNotifier {
   Future<void> attendance(Map<String,Object?> w,String status,String task) async {
     final today=DateFormat('yyyy-MM-dd').format(DateTime.now());
     final pay=status=='present' ? (w['payType']=='mensuel'? (w['rate'] as num)/22 : w['rate']) : status=='half' ? (w['payType']=='mensuel'? (w['rate'] as num)/44 : (w['rate'] as num)/2) : 0;
-    await db!.update('workers',{'statusToday':status,'todayTask':task},where:'id=?',whereArgs:[w['id']});
+    await db!.update('workers',{'statusToday':status,'todayTask':task},where:'id=?',whereArgs:[w['id']]);
     await db!.insert('worker_journal',{'workerId':w['id'],'date':today,'siteId':w['siteId'],'status':status,'task':task,'dayPay':pay});
     await refresh();
   }
@@ -273,7 +273,7 @@ class ProjectsScreen extends StatelessWidget { const ProjectsScreen({super.key})
  const SizedBox(height:6),ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:((p['progress'] as num)/100).clamp(0,1),minHeight:6,color:orange,backgroundColor:bg)),
  Row(children:[TextButton(onPressed:()=>editDialog(context,'Modifier chantier',[const FieldSpec('name','Nom'),const FieldSpec('location','Localisation'),const FieldSpec('client','Client'),const FieldSpec('budget','Budget',numeric:true),const FieldSpec('deadline','Échéance'),const FieldSpec('progress','Avancement',numeric:true),const FieldSpec('penaltyPerDay','Pénalité / jour',numeric:true),const FieldSpec('materialsCost','Coût matériaux',numeric:true),const FieldSpec('workersCost','Coût ouvriers',numeric:true),const FieldSpec('subcontractorsCost','Sous-traitants',numeric:true),const FieldSpec('otherExpenses','Autres dépenses',numeric:true)],p,(v)=>a.save('projects',v,id:p['id'] as String)),child:const Text('Modifier')),TextButton(onPressed:()=>confirmDelete(context,()=>a.remove('projects',p['id'] as String)),child:const Text('Supprimer',style:TextStyle(color:red)))])
  ])))),
- section('Délais & pénalités'),...a.projects.map((p){final days=DateTime.parse(p['deadline'] as String).difference(DateTime.now()).inDays;final penalty=days<0?days.abs()*(p['penaltyPerDay'] as num):0;return ListTile(contentPadding:EdgeInsets.zero,title:Text('${p['name']}',style:const TextStyle(fontSize:12)),subtitle:Text('Échéance ${p['deadline']} • ${dt(penalty)} DT de pénalité estimée',style:const TextStyle(fontSize:10,color:Color(0xFF7890B0))),trailing:badge(deadlineLabel(p['deadline'] as String?),deadlineColor(p['deadline'] as String?));})
+ section('Délais & pénalités'),...a.projects.map((p){final days=DateTime.parse(p['deadline'] as String).difference(DateTime.now()).inDays;final penalty=days<0?days.abs()*(p['penaltyPerDay'] as num):0;return ListTile(contentPadding:EdgeInsets.zero,title:Text('${p['name']}',style:const TextStyle(fontSize:12)),subtitle:Text('Échéance ${p['deadline']} • ${dt(penalty)} DT de pénalité estimée',style:const TextStyle(fontSize:10,color:Color(0xFF7890B0))),trailing:badge(deadlineLabel(p['deadline'] as String?),deadlineColor(p['deadline'] as String?)));})
  ]));}
 }
 
