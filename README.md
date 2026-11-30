@@ -17,3 +17,6 @@ Le premier lancement initialise automatiquement la base SQLite avec les données
 
 ## Modules
 Accueil, Chantiers (délais et pénalités), Stocks (entrées et consommations), Équipes (pointage et journal), Factures (saisie et démonstration OCR), authentification locale.
+
+
+Build verification is automated by GitHub Actions on pushes to `main` and can also be started manually from Actions → Build Android APK.
