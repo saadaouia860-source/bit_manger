@@ -637,25 +637,171 @@ Future<void> showJournal(BuildContext context, AppProvider a, Map<String, Object
   );
 }
 
-class InvoicesScreen extends StatelessWidget { const InvoicesScreen({super.key});
- @override Widget build(BuildContext context)=>Consumer<AppProvider>(builder:(context,a,_)=>Page(title:'Factures (${a.invoices.length})',action:Wrap(spacing:4,children:[addButton('Scanner',()=>ocrDialog(context,a)),IconButton(onPressed:()=>editInvoice(context,a,null),icon:const Icon(Icons.add_circle_outline,color:orange))]),child:Column(children:[
- ...a.invoices.map((i)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Row(children:[Expanded(child:Text('${i['id']}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15))),badge(i['status']=='paid'?'Payée':'En Attente',i['status']=='paid'?green:red)]),
- Text('${i['thirdParty']}',style:const TextStyle(color:Color(0xFF7890B0),fontSize:11)),const SizedBox(height:8),Row(children:[Expanded(child:Text('${dt(i['amount'] as num)} DT',style:const TextStyle(color:green,fontWeight:FontWeight.w800,fontSize:15))),Text('${i['dueDate']}',style:const TextStyle(fontSize:11,color:Color(0xFF7890B0)))]),
- Row(children:[TextButton(onPressed:()=>editInvoice(context,a,i),child:const Text('Modifier')),TextButton(onPressed:()=>confirmDelete(context,()=>a.remove('invoices',i['id'] as String)),child:const Text('Supprimer',style:TextStyle(color:red))),const Spacer(),TextButton(onPressed:()=>a.save('invoices',{'status':i['status']=='paid'?'pending':'paid'},id:i['id'] as String),child:Text(i['status']=='paid'?'Marquer attente':'Marquer payée'))])
- ])))),
- section('Synthèse financière'),kpi('Total facturé','${dt(a.invoices.fold<num>(0,(s,i)=>s+(i['amount'] as num)))} DT','Client + fournisseur',green)
- ]));}
-}
-Future<void> editInvoice(BuildContext context,AppProvider a,Map<String,Object?>? i) async {
- await editDialog(context,i==null?'Nouvelle facture':'Modifier facture',[const FieldSpec('id','Numéro facture'),const FieldSpec('type','Type (client/fournisseur)',initial:'client'),const FieldSpec('thirdParty','Client / Fournisseur'),const FieldSpec('dueDate','Date échéance',initial:'2027-01-01'),const FieldSpec('amount','Montant DT',numeric:true),const FieldSpec('status','Statut paid/pending',initial:'pending')],i,(v)=>a.save('invoices',{'siteId':i?['siteId']??a.projects.first['id'],'id':i?['id']??'FAC-${DateTime.now().millisecondsSinceEpoch}',...v},id:i==null?null:i['id'] as String));
-}
-Future<void> ocrDialog(BuildContext context,AppProvider a) async {
- await showDialog(context:context,builder:(c)=>AlertDialog(backgroundColor:card,title:const Text('Scanner une facture (OCR)'),content:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.document_scanner_outlined,size:52,color:orange),const SizedBox(height:10),const Text('Simulation OCR : les informations détectées sont préremplies pour démonstration.'),const SizedBox(height:12),const Text('FAC-DEMO-001 • Fournisseur : Ciments de Bizerte • 7 400 DT',style:TextStyle(color:Color(0xFF94A3B8),fontSize:12))]),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Fermer')),FilledButton(onPressed:(){Navigator.pop(c);editDialog(context,'Valider données OCR',[const FieldSpec('id','Numéro',initial:'FAC-DEMO-001'),const FieldSpec('type','Type',initial:'fournisseur'),const FieldSpec('thirdParty','Fournisseur',initial:'Ciments de Bizerte'),const FieldSpec('dueDate','Échéance',initial:'2026-12-15'),const FieldSpec('amount','Montant DT',numeric:true,initial:'7400'),const FieldSpec('status','Statut',initial:'pending')],null,(v)=>a.save('invoices',{'siteId':a.projects.first['id'],...v}));},child:const Text('Utiliser les données'))]));
+class InvoicesScreen extends StatelessWidget {
+  const InvoicesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AppProvider>(
+      builder: (context, a, _) {
+        final invoiceCards = a.invoices.map<Widget>((invoice) {
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Expanded(child: Text('${invoice['id']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                    badge(invoice['status'] == 'paid' ? 'Payée' : 'En Attente', invoice['status'] == 'paid' ? green : red),
+                  ]),
+                  Text('${invoice['thirdParty']}', style: const TextStyle(color: Color(0xFF7890B0), fontSize: 11)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: Text('${dt(invoice['amount'] as num)} DT', style: const TextStyle(color: green, fontWeight: FontWeight.w800, fontSize: 15))),
+                    Text('${invoice['dueDate']}', style: const TextStyle(fontSize: 11, color: Color(0xFF7890B0))),
+                  ]),
+                  Row(children: [
+                    TextButton(onPressed: () => editInvoice(context, a, invoice), child: const Text('Modifier')),
+                    TextButton(
+                      onPressed: () => confirmDelete(context, () => a.remove('invoices', invoice['id'] as String)),
+                      child: const Text('Supprimer', style: TextStyle(color: red)),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => a.save('invoices', {'status': invoice['status'] == 'paid' ? 'pending' : 'paid'}, id: invoice['id'] as String),
+                      child: Text(invoice['status'] == 'paid' ? 'Marquer attente' : 'Marquer payée'),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+          );
+        }).toList();
+
+        return Page(
+          title: 'Factures (${a.invoices.length})',
+          action: Wrap(
+            spacing: 4,
+            children: [
+              addButton('Scanner', () => ocrDialog(context, a)),
+              IconButton(onPressed: () => editInvoice(context, a, null), icon: const Icon(Icons.add_circle_outline, color: orange)),
+            ],
+          ),
+          child: Column(children: [
+            ...invoiceCards,
+            section('Synthèse financière'),
+            kpi(
+              'Total facturé',
+              '${dt(a.invoices.fold<num>(0, (sum, invoice) => sum + (invoice['amount'] as num)))} DT',
+              'Client + fournisseur',
+              green,
+            ),
+          ]),
+        );
+      },
+    );
+  }
 }
 
-Future<void> showStockHistory(BuildContext context,AppProvider a,Map<String,Object?> stock) async {
- final rows=await a.db!.query('stock_movements',where:'stockId=?',whereArgs:[stock['id']],orderBy:'id DESC');
- if(!context.mounted)return;
- await showModalBottomSheet(context:context,backgroundColor:card,isScrollControlled:true,builder:(c)=>SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Mouvements • ${stock['material']}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16)),const SizedBox(height:12),if(rows.isEmpty)empty('Aucun mouvement enregistré') else ...rows.map((m)=>ListTile(contentPadding:EdgeInsets.zero,title:Text('${m['kind']} • ${dt(m['quantity'] as num)} ${stock['unit']}',style:const TextStyle(fontSize:12)),subtitle:Text('${m['createdAt']} • ${m['note']}',style:const TextStyle(fontSize:10,color:Color(0xFF94A3B8)))))]))));
+Future<void> editInvoice(BuildContext context, AppProvider a, Map<String, Object?>? invoice) async {
+  final fields = <FieldSpec>[
+    const FieldSpec('id', 'Numéro facture'),
+    const FieldSpec('type', 'Type (client/fournisseur)', initial: 'client'),
+    const FieldSpec('thirdParty', 'Client / Fournisseur'),
+    const FieldSpec('dueDate', 'Date échéance', initial: '2027-01-01'),
+    const FieldSpec('amount', 'Montant DT', numeric: true),
+    const FieldSpec('status', 'Statut paid/pending', initial: 'pending'),
+  ];
+  await editDialog(
+    context,
+    invoice == null ? 'Nouvelle facture' : 'Modifier facture',
+    fields,
+    invoice,
+    (values) async {
+      final projectId = invoice?['siteId'] ?? (a.projects.isNotEmpty ? a.projects.first['id'] : '');
+      final invoiceId = invoice?['id'] ?? 'FAC-${DateTime.now().millisecondsSinceEpoch}';
+      await a.save('invoices', {'siteId': projectId, 'id': invoiceId, ...values}, id: invoice == null ? null : invoice['id'] as String);
+    },
+  );
+}
+
+Future<void> ocrDialog(BuildContext context, AppProvider a) async {
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: card,
+      title: const Text('Scanner une facture (OCR)'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: const [
+          Icon(Icons.document_scanner_outlined, size: 52, color: orange),
+          SizedBox(height: 10),
+          Text('Simulation OCR : les informations détectées sont préremplies pour démonstration.'),
+          SizedBox(height: 12),
+          Text('FAC-DEMO-001 • Fournisseur : Ciments de Bizerte • 7 400 DT',
+            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fermer')),
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(dialogContext);
+            editDialog(context, 'Valider données OCR', [
+              const FieldSpec('id', 'Numéro', initial: 'FAC-DEMO-001'),
+              const FieldSpec('type', 'Type', initial: 'fournisseur'),
+              const FieldSpec('thirdParty', 'Fournisseur', initial: 'Ciments de Bizerte'),
+              const FieldSpec('dueDate', 'Échéance', initial: '2026-12-15'),
+              const FieldSpec('amount', 'Montant DT', numeric: true, initial: '7400'),
+              const FieldSpec('status', 'Statut', initial: 'pending'),
+            ], null, (values) async {
+              final projectId = a.projects.isNotEmpty ? a.projects.first['id'] : '';
+              await a.save('invoices', {'siteId': projectId, ...values});
+            });
+          },
+          child: const Text('Utiliser les données'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> showStockHistory(BuildContext context, AppProvider a, Map<String, Object?> stock) async {
+  final rows = await a.db!.query(
+    'stock_movements',
+    where: 'stockId = ?',
+    whereArgs: [stock['id']],
+    orderBy: 'id DESC',
+  );
+  if (!context.mounted) return;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: card,
+    isScrollControlled: true,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Mouvements • ${stock['material']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 12),
+            if (rows.isEmpty)
+              empty('Aucun mouvement enregistré')
+            else
+              ...rows.map((movement) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${movement['kind']} • ${dt(movement['quantity'] as num)} ${stock['unit']}',
+                  style: const TextStyle(fontSize: 12)),
+                subtitle: Text('${movement['createdAt']} • ${movement['note']}',
+                  style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+              )),
+          ],
+        ),
+      ),
+    ),
+  );
 }
