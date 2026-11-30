@@ -157,7 +157,8 @@ class AppProvider extends ChangeNotifier {
     user=(await db!.query('users',where:'id=?',whereArgs:[id])).first;
     final prefs=await SharedPreferences.getInstance(); await prefs.setInt('userId',id); notifyListeners();
   }
-  Future<void> logout() async { final p=await SharedPreferences.getInstance(); await p.remove('userId'); user=null; tab=0; notifyListeners(); }
+  void setTab(int index) { if (index < 0 || index >= 5 || tab == index) return; tab = index; notifyListeners(); }
+  Future<void> logout() async { final prefs=await SharedPreferences.getInstance(); await prefs.remove('userId'); user=null; tab=0; notifyListeners(); }
   Future<void> save(String table, Map<String,Object?> values, {String? id}) async {
     if(id==null) { await db!.insert(table,values); }
     else { await db!.update(table,values,where:'id=?',whereArgs:[id]); }
@@ -225,7 +226,7 @@ class MainShell extends StatelessWidget { const MainShell({super.key});
   @override Widget build(BuildContext context)=>Consumer<AppProvider>(builder:(context,a,_)=>Scaffold(
     appBar:AppBar(toolbarHeight:68,title:Row(children:[Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:orange,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.home_work_rounded,color:Colors.white)),const SizedBox(width:10),const Text('BatiManager',style:TextStyle(fontWeight:FontWeight.w800,fontSize:16))]),actions:[TextButton.icon(onPressed:a.logout,icon:const Icon(Icons.logout,size:16),label:const Text('Admin',style:TextStyle(fontSize:12))),const SizedBox(width:8)]),
     body:IndexedStack(index:a.tab,children:const [HomeScreen(),ProjectsScreen(),StocksScreen(),WorkersScreen(),InvoicesScreen()]),
-    bottomNavigationBar:NavigationBar(selectedIndex:a.tab,onDestinationSelected:(i){a.tab=i;a.notifyListeners();},destinations:List.generate(5,(i)=>NavigationDestination(icon:Icon(icons[i]),selectedIcon:Icon(icons[i],color:orange),label:labels[i])))));
+    bottomNavigationBar:NavigationBar(selectedIndex:a.tab,onDestinationSelected:a.setTab,destinations:List.generate(5,(i)=>NavigationDestination(icon:Icon(icons[i]),selectedIcon:Icon(icons[i],color:orange),label:labels[i])))));
 }
 
 class Page extends StatelessWidget {
