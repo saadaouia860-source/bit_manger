@@ -248,7 +248,7 @@ class HomeScreen extends StatelessWidget { const HomeScreen({super.key});
   return Page(title:'Vue d’ensemble',action:badge('Admin',orange),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     if(alerts>0)Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:amber.withOpacity(.1),border:Border.all(color:amber.withOpacity(.35)),borderRadius:BorderRadius.circular(12)),child:Row(children:[const Icon(Icons.warning_amber,color:amber,size:18),const SizedBox(width:8),Expanded(child:Text('$alerts Alertes Stocks : seuil minimum atteint !',style:const TextStyle(color:amber,fontSize:12,fontWeight:FontWeight.w700)))])),
     const SizedBox(height:14),GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),mainAxisSpacing:8,crossAxisSpacing:8,childAspectRatio:1.7,children:[kpi('Chantiers','${a.projects.length}','En cours',Colors.white),kpi('Ouvriers','${a.workers.length}','Équipe active',orange),kpi('Marge nette','+${dt(totalProfit)} DT','Tous chantiers',green),kpi('Factures','${a.invoices.length}','${a.invoices.where((i)=>i['status']=='pending').length} en attente',amber)]),
-    section('Chantiers en Cours (${a.projects.length})',trailing:TextButton(onPressed:(){a.tab=1;a.notifyListeners();},child:const Text('Voir tout'))),
+    section('Chantiers en Cours (${a.projects.length})',trailing:TextButton(onPressed:()=>a.setTab(1),child:const Text('Voir tout'))),
     ...a.projects.map((p)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text('${p['name']}',style:const TextStyle(fontWeight:FontWeight.w800))),badge(deadlineLabel(p['deadline'] as String?),deadlineColor(p['deadline'] as String?))]),const SizedBox(height:5),Text('${p['location']}  •  ${(p['assignedWorkers'] as String).split(',').length} ouvrier(s)',style:const TextStyle(color:Color(0xFF7890B0),fontSize:11)),const SizedBox(height:10),ClipRRect(borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(value:(p['progress'] as num)/100,minHeight:6,backgroundColor:bg,color:orange)),const SizedBox(height:5),Text('Avancement : ${p['progress']}%',style:const TextStyle(color:Color(0xFF7890B0),fontSize:11))])))),
     section('Pointage & Tâches Ouvriers'),...a.workers.take(3).map((w)=>ListTile(contentPadding:EdgeInsets.zero,title:Text('${w['name']}',style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13)),subtitle:Text('${w['todayTask']}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFF7890B0),fontSize:11)),trailing:badge(w['statusToday']=='present'?'P':w['statusToday']=='half'?'1/2':'A',w['statusToday']=='present'?green:w['statusToday']=='half'?amber:red))),
     section('Stocks Matériaux'),...a.stocks.map((s){final q=(s['initialQty'] as num)-(s['consumedQty'] as num);return ListTile(contentPadding:EdgeInsets.zero,title:Text('${s['material']}',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)),subtitle:Text('${dt(q)} ${s['unit']}',style:TextStyle(color:q<(s['minThreshold'] as num)?red:green,fontSize:11)),trailing:badge(q<(s['minThreshold'] as num)?'Critique':'OK',q<(s['minThreshold'] as num)?red:green));})
@@ -258,36 +258,256 @@ class HomeScreen extends StatelessWidget { const HomeScreen({super.key});
 Future<void> editDialog(BuildContext context,String title,List<FieldSpec> fields,Map<String,Object?>? initial,Future<void> Function(Map<String,Object?>) save) async {
  final ctrls=<String,TextEditingController>{};
  for(final f in fields){ctrls[f.key]=TextEditingController(text:initial?[f.key]?.toString()??f.initial??'');}
- String? selected=initial?['status']?.toString();
  await showDialog(context:context,builder:(ctx)=>AlertDialog(backgroundColor:card,title:Text(title),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:fields.map((f)=>Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:ctrls[f.key],keyboardType:f.numeric?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,decoration:InputDecoration(labelText:f.label),))).toList())),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Annuler')),FilledButton(onPressed:()async{final values=<String,Object?>{};for(final f in fields){final v=ctrls[f.key]!.text.trim();values[f.key]=f.numeric?(double.tryParse(v)??0):v;}await save(values);if(ctx.mounted)Navigator.pop(ctx);},child:const Text('Enregistrer'))]));
  for(final c in ctrls.values){c.dispose();}
 }
 class FieldSpec {final String key,label;final bool numeric;final String? initial;const FieldSpec(this.key,this.label,{this.numeric=false,this.initial});}
 
-class ProjectsScreen extends StatelessWidget { const ProjectsScreen({super.key});
- @override Widget build(BuildContext context)=>Consumer<AppProvider>(builder:(context,a,_)=>Page(title:'Chantiers (${a.projects.length})',action:addButton('Nouveau',()=>editDialog(context,'Nouveau chantier',[const FieldSpec('name','Nom'),const FieldSpec('location','Localisation'),const FieldSpec('client','Client'),const FieldSpec('budget','Budget DT',numeric:true),const FieldSpec('deadline','Échéance',initial:'2027-01-01'),const FieldSpec('progress','Avancement %',numeric:true,initial:'0'),const FieldSpec('penaltyPerDay','Pénalité / jour DT',numeric:true,initial:'0'),const FieldSpec('materialsCost','Coût matériaux',numeric:true,initial:'0'),const FieldSpec('workersCost','Coût ouvriers',numeric:true,initial:'0'),const FieldSpec('subcontractorsCost','Sous-traitants',numeric:true,initial:'0'),const FieldSpec('otherExpenses','Autres dépenses',numeric:true,initial:'0')],null,(v)=>a.save('projects',{'id':'c${DateTime.now().millisecondsSinceEpoch}',...v,'startDate':DateTime.now().toIso8601String().substring(0,10),'assignedWorkers':''})))),child:Column(children:[
- ...a.projects.map((p)=>Card(child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Row(children:[Expanded(child:Text('${p['name']}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15))),badge(deadlineLabel(p['deadline'] as String?),deadlineColor(p['deadline'] as String?))]),
- Text('Client : ${p['client']}',style:const TextStyle(color:Color(0xFF7890B0),fontSize:11)),Text('📍 ${p['location']}',style:const TextStyle(color:Color(0xFF7890B0),fontSize:11)),
- const SizedBox(height:8),Row(children:[Expanded(child:Text('Marché : ${dt(p['budget'] as num)} DT',style:const TextStyle(fontWeight:FontWeight.w700,fontSize:12))),Text('Délai : ${p['deadline']}',style:const TextStyle(fontSize:11))]),
- const SizedBox(height:8),Row(children:[Text('Avancement : ${p['progress']}%'),const Spacer(),Text('Pénalité/j : ${dt(p['penaltyPerDay'] as num)} DT',style:const TextStyle(color:amber,fontSize:11))]),
- const SizedBox(height:6),ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:((p['progress'] as num)/100).clamp(0,1).toDouble(),minHeight:6,color:orange,backgroundColor:bg)),
- Row(children:[TextButton(onPressed:()=>editDialog(context,'Modifier chantier',[const FieldSpec('name','Nom'),const FieldSpec('location','Localisation'),const FieldSpec('client','Client'),const FieldSpec('budget','Budget',numeric:true),const FieldSpec('deadline','Échéance'),const FieldSpec('progress','Avancement',numeric:true),const FieldSpec('penaltyPerDay','Pénalité / jour',numeric:true),const FieldSpec('materialsCost','Coût matériaux',numeric:true),const FieldSpec('workersCost','Coût ouvriers',numeric:true),const FieldSpec('subcontractorsCost','Sous-traitants',numeric:true),const FieldSpec('otherExpenses','Autres dépenses',numeric:true)],p,(v)=>a.save('projects',v,id:p['id'] as String)),child:const Text('Modifier')),TextButton(onPressed:()=>confirmDelete(context,()=>a.remove('projects',p['id'] as String)),child:const Text('Supprimer',style:TextStyle(color:red)))])
- ])))),
- section('Délais & pénalités'),...a.projects.map((p){final days=DateTime.parse(p['deadline'] as String).difference(DateTime.now()).inDays;final penalty=days<0?days.abs()*(p['penaltyPerDay'] as num):0;return ListTile(contentPadding:EdgeInsets.zero,title:Text('${p['name']}',style:const TextStyle(fontSize:12)),subtitle:Text('Échéance ${p['deadline']} • ${dt(penalty)} DT de pénalité estimée',style:const TextStyle(fontSize:10,color:Color(0xFF7890B0))),trailing:badge(deadlineLabel(p['deadline'] as String?),deadlineColor(p['deadline'] as String?)));}),section('Rentabilité financière'),...a.projects.map((p){final expenses=(p['materialsCost'] as num)+(p['workersCost'] as num)+(p['subcontractorsCost'] as num)+(p['otherExpenses'] as num);final profit=(p['budget'] as num)-expenses;return Card(child:ListTile(title:Text('${p['name']}',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)),subtitle:Text('Dépenses : ${dt(expenses)} DT • Marge : ${((profit/(p['budget'] as num))*100).toStringAsFixed(1)}%',style:const TextStyle(fontSize:10,color:Color(0xFF94A3B8))),trailing:Text('${dt(profit)} DT',style:TextStyle(color:profit>=0?green:red,fontWeight:FontWeight.w800))));}),section('Sous-traitants',trailing:addButton('Ajouter',()=>editDialog(context,'Nouveau sous-traitant',[const FieldSpec('name','Entreprise'),const FieldSpec('lot','Lot'),const FieldSpec('payMode','Mode de paiement',initial:'forfait'),const FieldSpec('totalQty','Quantité totale',numeric:true,initial:'1'),const FieldSpec('completedQty','Quantité réalisée',numeric:true,initial:'0'),const FieldSpec('unitRate','Tarif unitaire',numeric:true,initial:'0'),const FieldSpec('delayDaysTotal','Délai total jours',numeric:true,initial:'30'),const FieldSpec('delayDaysLeft','Jours restants',numeric:true,initial:'30')],null,(v)=>a.save('subcontractors',{'id':'sub${DateTime.now().millisecondsSinceEpoch}','siteId':a.projects.first['id'],'status':'active',...v})))),...a.subs.map((sub)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text('${sub['name']}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:13))),badge('${sub['delayDaysLeft']} j restants',amber)]),Text('${sub['lot']} • ${projectName(a,sub['siteId'])}',style:const TextStyle(color:Color(0xFF7890B0),fontSize:10)),const SizedBox(height:6),LinearProgressIndicator(value:((sub['completedQty'] as num)/(sub['totalQty'] as num)).clamp(0,1).toDouble(),color:orange,backgroundColor:bg),Text('${dt(sub['completedQty'] as num)} / ${dt(sub['totalQty'] as num)} • ${dt((sub['completedQty'] as num)*(sub['unitRate'] as num))} DT',style:const TextStyle(fontSize:10,color:Color(0xFF94A3B8))),Row(children:[TextButton(onPressed:()=>editDialog(context,'Modifier sous-traitant',[const FieldSpec('name','Entreprise'),const FieldSpec('lot','Lot'),const FieldSpec('totalQty','Quantité totale',numeric:true),const FieldSpec('completedQty','Quantité réalisée',numeric:true),const FieldSpec('unitRate','Tarif unitaire',numeric:true),const FieldSpec('delayDaysTotal','Délai total jours',numeric:true),const FieldSpec('delayDaysLeft','Jours restants',numeric:true)],sub,(v)=>a.save('subcontractors',v,id:sub['id'] as String)),child:const Text('Modifier')),TextButton(onPressed:()=>confirmDelete(context,()=>a.remove('subcontractors',sub['id'] as String)),child:const Text('Supprimer',style:TextStyle(color:red)))])]))))
- ]));}
+class ProjectsScreen extends StatelessWidget {
+  const ProjectsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AppProvider>(
+      builder: (context, a, _) {
+        final projectFields = <FieldSpec>[
+          const FieldSpec('name', 'Nom'),
+          const FieldSpec('location', 'Localisation'),
+          const FieldSpec('client', 'Client'),
+          const FieldSpec('budget', 'Budget DT', numeric: true),
+          const FieldSpec('deadline', 'Échéance', initial: '2027-01-01'),
+          const FieldSpec('progress', 'Avancement %', numeric: true, initial: '0'),
+          const FieldSpec('penaltyPerDay', 'Pénalité / jour DT', numeric: true, initial: '0'),
+          const FieldSpec('materialsCost', 'Coût matériaux', numeric: true, initial: '0'),
+          const FieldSpec('workersCost', 'Coût ouvriers', numeric: true, initial: '0'),
+          const FieldSpec('subcontractorsCost', 'Sous-traitants', numeric: true, initial: '0'),
+          const FieldSpec('otherExpenses', 'Autres dépenses', numeric: true, initial: '0'),
+        ];
+        final children = <Widget>[
+          ...a.projects.map((project) {
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Expanded(child: Text('${project['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                      badge(deadlineLabel(project['deadline'] as String?), deadlineColor(project['deadline'] as String?)),
+                    ]),
+                    Text('Client : ${project['client']}', style: const TextStyle(color: Color(0xFF7890B0), fontSize: 11)),
+                    Text('📍 ${project['location']}', style: const TextStyle(color: Color(0xFF7890B0), fontSize: 11)),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: Text('Marché : ${dt(project['budget'] as num)} DT', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                      Text('Délai : ${project['deadline']}', style: const TextStyle(fontSize: 11)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Text('Avancement : ${project['progress']}%'),
+                      const Spacer(),
+                      Text('Pénalité/j : ${dt(project['penaltyPerDay'] as num)} DT', style: const TextStyle(color: amber, fontSize: 11)),
+                    ]),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: LinearProgressIndicator(
+                        value: ((project['progress'] as num) / 100).clamp(0, 1).toDouble(),
+                        minHeight: 6, color: orange, backgroundColor: bg,
+                      ),
+                    ),
+                    Row(children: [
+                      TextButton(
+                        onPressed: () => editDialog(context, 'Modifier chantier', projectFields, project,
+                          (values) => a.save('projects', values, id: project['id'] as String)),
+                        child: const Text('Modifier'),
+                      ),
+                      TextButton(
+                        onPressed: () => confirmDelete(context, () => a.remove('projects', project['id'] as String)),
+                        child: const Text('Supprimer', style: TextStyle(color: red)),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+            );
+          }),
+          section('Délais & pénalités'),
+          ...a.projects.map((project) {
+            final days = DateTime.parse(project['deadline'] as String).difference(DateTime.now()).inDays;
+            final penalty = days < 0 ? days.abs() * (project['penaltyPerDay'] as num) : 0;
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('${project['name']}', style: const TextStyle(fontSize: 12)),
+              subtitle: Text('Échéance ${project['deadline']} • ${dt(penalty)} DT de pénalité estimée',
+                style: const TextStyle(fontSize: 10, color: Color(0xFF7890B0))),
+              trailing: badge(deadlineLabel(project['deadline'] as String?), deadlineColor(project['deadline'] as String?)),
+            );
+          }),
+          section('Rentabilité financière'),
+          ...a.projects.map((project) {
+            final expenses = (project['materialsCost'] as num) +
+              (project['workersCost'] as num) +
+              (project['subcontractorsCost'] as num) +
+              (project['otherExpenses'] as num);
+            final budget = project['budget'] as num;
+            final profit = budget - expenses;
+            final margin = budget == 0 ? 0.0 : profit / budget * 100;
+            return Card(
+              child: ListTile(
+                title: Text('${project['name']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                subtitle: Text('Dépenses : ${dt(expenses)} DT • Marge : ${margin.toStringAsFixed(1)}%',
+                  style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                trailing: Text('${dt(profit)} DT', style: TextStyle(color: profit >= 0 ? green : red, fontWeight: FontWeight.w800)),
+              ),
+            );
+          }),
+          section('Sous-traitants', trailing: addButton('Ajouter', () {
+            if (a.projects.isEmpty) return;
+            editDialog(context, 'Nouveau sous-traitant', [
+              const FieldSpec('name', 'Entreprise'),
+              const FieldSpec('lot', 'Lot'),
+              const FieldSpec('payMode', 'Mode de paiement', initial: 'forfait'),
+              const FieldSpec('totalQty', 'Quantité totale', numeric: true, initial: '1'),
+              const FieldSpec('completedQty', 'Quantité réalisée', numeric: true, initial: '0'),
+              const FieldSpec('unitRate', 'Tarif unitaire', numeric: true, initial: '0'),
+              const FieldSpec('delayDaysTotal', 'Délai total jours', numeric: true, initial: '30'),
+              const FieldSpec('delayDaysLeft', 'Jours restants', numeric: true, initial: '30'),
+            ], null, (values) => a.save('subcontractors', {
+              'id': 'sub${DateTime.now().millisecondsSinceEpoch}',
+              'siteId': a.projects.first['id'],
+              'status': 'active',
+              ...values,
+            }));
+          })),
+          ...a.subs.map((sub) => Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Expanded(child: Text('${sub['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                    badge('${sub['delayDaysLeft']} j restants', amber),
+                  ]),
+                  Text('${sub['lot']} • ${projectName(a, sub['siteId'])}', style: const TextStyle(color: Color(0xFF7890B0), fontSize: 10)),
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(
+                    value: ((sub['completedQty'] as num) / (sub['totalQty'] as num)).clamp(0, 1).toDouble(),
+                    color: orange, backgroundColor: bg,
+                  ),
+                  Text('${dt(sub['completedQty'] as num)} / ${dt(sub['totalQty'] as num)} • ${dt((sub['completedQty'] as num) * (sub['unitRate'] as num))} DT',
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                  Row(children: [
+                    TextButton(
+                      onPressed: () => editDialog(context, 'Modifier sous-traitant', [
+                        const FieldSpec('name', 'Entreprise'), const FieldSpec('lot', 'Lot'),
+                        const FieldSpec('totalQty', 'Quantité totale', numeric: true),
+                        const FieldSpec('completedQty', 'Quantité réalisée', numeric: true),
+                        const FieldSpec('unitRate', 'Tarif unitaire', numeric: true),
+                        const FieldSpec('delayDaysTotal', 'Délai total jours', numeric: true),
+                        const FieldSpec('delayDaysLeft', 'Jours restants', numeric: true),
+                      ], sub, (values) => a.save('subcontractors', values, id: sub['id'] as String)),
+                      child: const Text('Modifier'),
+                    ),
+                    TextButton(
+                      onPressed: () => confirmDelete(context, () => a.remove('subcontractors', sub['id'] as String)),
+                      child: const Text('Supprimer', style: TextStyle(color: red)),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+          )),
+        ];
+        return Page(
+          title: 'Chantiers (${a.projects.length})',
+          action: addButton('Nouveau', () => editDialog(context, 'Nouveau chantier', projectFields, null, (values) {
+            a.save('projects', {
+              'id': 'c${DateTime.now().millisecondsSinceEpoch}',
+              ...values,
+              'startDate': DateTime.now().toIso8601String().substring(0, 10),
+              'assignedWorkers': '',
+            });
+          })),
+          child: Column(children: children),
+        );
+      },
+    );
+  }
 }
 
 Future<void> confirmDelete(BuildContext context,VoidCallback action) async {final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(backgroundColor:card,title:const Text('Confirmer la suppression'),content:const Text('Cette action est irréversible.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Annuler')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Supprimer'))]));if(ok==true)action();}
 
-class StocksScreen extends StatelessWidget { const StocksScreen({super.key});
- @override Widget build(BuildContext context)=>Consumer<AppProvider>(builder:(context,a,_)=>Page(title:'Stocks Matériaux',action:addButton('Stock',()=>editDialog(context,'Ajouter matériau',[const FieldSpec('material','Matériau'),const FieldSpec('unit','Unité',initial:'Sacs'),const FieldSpec('initialQty','Quantité initiale',numeric:true,initial:'0'),const FieldSpec('consumedQty','Quantité consommée',numeric:true,initial:'0'),const FieldSpec('minThreshold','Seuil minimum',numeric:true,initial:'0'),const FieldSpec('unitPrice','Prix unitaire DT',numeric:true,initial:'0')],null,(v)=>a.save('stocks',{'id':'s${DateTime.now().millisecondsSinceEpoch}','siteId':a.projects.first['id'],...v}))),child:Column(children:[
- ...a.stocks.map((s){final qty=(s['initialQty'] as num)-(s['consumedQty'] as num);final low=qty<(s['minThreshold'] as num);return Card(child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Row(children:[Expanded(child:Text('${s['material']}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14))),badge('${dt(qty)} ${s['unit']}',low?red:green)]),
- const SizedBox(height:5),Text('Seuil min : ${dt(s['minThreshold'] as num)} • ${projectName(a,s['siteId'])}',style:const TextStyle(color:Color(0xFF7890B0),fontSize:11)),
- Row(children:[TextButton(onPressed:()=>stockMovement(context,a,s,true),child:const Text('+ Réappro')),TextButton(onPressed:()=>stockMovement(context,a,s,false),child:const Text('Consommer')),TextButton(onPressed:()=>showStockHistory(context,a,s),child:const Text('Historique')),const Spacer(),IconButton(onPressed:()=>editDialog(context,'Modifier stock',[const FieldSpec('material','Matériau'),const FieldSpec('unit','Unité'),const FieldSpec('initialQty','Quantité initiale',numeric:true),const FieldSpec('consumedQty','Consommée',numeric:true),const FieldSpec('minThreshold','Seuil',numeric:true),const FieldSpec('unitPrice','Prix unitaire',numeric:true)],s,(v)=>a.save('stocks',v,id:s['id'] as String)),icon:const Icon(Icons.edit,size:18)),IconButton(onPressed:()=>confirmDelete(context,()=>a.remove('stocks',s['id'] as String)),icon:const Icon(Icons.delete_outline,color:red,size:18))])
- ])));})
- ]));}
+class StocksScreen extends StatelessWidget {
+  const StocksScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AppProvider>(
+      builder: (context, a, _) {
+        return Page(
+          title: 'Stocks Matériaux',
+          action: addButton('Stock', () {
+            if (a.projects.isEmpty) return;
+            editDialog(context, 'Ajouter matériau', [
+              const FieldSpec('material', 'Matériau'),
+              const FieldSpec('unit', 'Unité', initial: 'Sacs'),
+              const FieldSpec('initialQty', 'Quantité initiale', numeric: true, initial: '0'),
+              const FieldSpec('consumedQty', 'Quantité consommée', numeric: true, initial: '0'),
+              const FieldSpec('minThreshold', 'Seuil minimum', numeric: true, initial: '0'),
+              const FieldSpec('unitPrice', 'Prix unitaire DT', numeric: true, initial: '0'),
+            ], null, (values) => a.save('stocks', {
+              'id': 's${DateTime.now().millisecondsSinceEpoch}',
+              'siteId': a.projects.first['id'],
+              ...values,
+            }));
+          }),
+          child: Column(children: a.stocks.map((stock) {
+            final quantity = (stock['initialQty'] as num) - (stock['consumedQty'] as num);
+            final low = quantity < (stock['minThreshold'] as num);
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Expanded(child: Text('${stock['material']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
+                      badge('${dt(quantity)} ${stock['unit']}', low ? red : green),
+                    ]),
+                    const SizedBox(height: 5),
+                    Text('Seuil min : ${dt(stock['minThreshold'] as num)} • ${projectName(a, stock['siteId'])}',
+                      style: const TextStyle(color: Color(0xFF7890B0), fontSize: 11)),
+                    Row(children: [
+                      TextButton(onPressed: () => stockMovement(context, a, stock, true), child: const Text('+ Réappro')),
+                      TextButton(onPressed: () => stockMovement(context, a, stock, false), child: const Text('Consommer')),
+                      TextButton(onPressed: () => showStockHistory(context, a, stock), child: const Text('Historique')),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: () => editDialog(context, 'Modifier stock', [
+                          const FieldSpec('material', 'Matériau'), const FieldSpec('unit', 'Unité'),
+                          const FieldSpec('initialQty', 'Quantité initiale', numeric: true),
+                          const FieldSpec('consumedQty', 'Consommée', numeric: true),
+                          const FieldSpec('minThreshold', 'Seuil', numeric: true),
+                          const FieldSpec('unitPrice', 'Prix unitaire', numeric: true),
+                        ], stock, (values) => a.save('stocks', values, id: stock['id'] as String)),
+                        icon: const Icon(Icons.edit, size: 18),
+                      ),
+                      IconButton(
+                        onPressed: () => confirmDelete(context, () => a.remove('stocks', stock['id'] as String)),
+                        icon: const Icon(Icons.delete_outline, color: red, size: 18),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+            );
+          }).toList()),
+        );
+      },
+    );
+  }
 }
 Future<void> stockMovement(BuildContext context,AppProvider a,Map<String,Object?> s,bool incoming) async {
  final qty=TextEditingController(),note=TextEditingController();
@@ -295,17 +515,92 @@ Future<void> stockMovement(BuildContext context,AppProvider a,Map<String,Object?
  qty.dispose();note.dispose();
 }
 
-class WorkersScreen extends StatelessWidget { const WorkersScreen({super.key});
- @override Widget build(BuildContext context)=>Consumer<AppProvider>(builder:(context,a,_)=>Page(title:'Ouvriers & Journal (${a.workers.length})',action:addButton('Ouvrier',()=>editDialog(context,'Ajouter ouvrier',[const FieldSpec('name','Nom'),const FieldSpec('role','Spécialité'),const FieldSpec('rate','Tarif / salaire DT',numeric:true),const FieldSpec('todayTask','Tâche du jour'),const FieldSpec('payType','Type paiement',initial:'journalier')],null,(v)=>a.save('workers',{'id':'w${DateTime.now().millisecondsSinceEpoch}','siteId':a.projects.first['id'],'statusToday':'present','daysWorkedThisMonth':0,...v}))),child:Column(children:[
- ...a.workers.map((w)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Row(children:[Expanded(child:Text('${w['name']}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15))),badge(w['statusToday']=='present'?'P':w['statusToday']=='half'?'1/2':'A',w['statusToday']=='present'?green:w['statusToday']=='half'?amber:red)]),
- Text('${w['role']} • ${projectName(a,w['siteId'])}',style:const TextStyle(color:Color(0xFF7890B0),fontSize:11)),const SizedBox(height:6),Text('📝 ${w['todayTask']}',style:const TextStyle(fontSize:11,fontStyle:FontStyle.italic)),
- const SizedBox(height:5),Row(children:[Text('Tarif : ${dt(w['rate'] as num)} DT',style:const TextStyle(fontWeight:FontWeight.w700,fontSize:12)),const Spacer(),...['present','half','absent'].map((status){final label=status=='present'?'P':status=='half'?'1/2':'A';return Padding(padding:const EdgeInsets.only(left:4),child:OutlinedButton(onPressed:()=>markWorker(context,a,w,status),style:OutlinedButton.styleFrom(backgroundColor:w['statusToday']==status?(status=='present'?green:status=='half'?amber:red).withOpacity(.25):surface,minimumSize:const Size(40,30),padding:const EdgeInsets.symmetric(horizontal:8)),child:Text(label,style:const TextStyle(fontSize:11)))));})]),
- Row(children:[TextButton(onPressed:()=>showJournal(context,a,w),child:const Text('Journal')),TextButton(onPressed:()=>editDialog(context,'Modifier ouvrier',[const FieldSpec('name','Nom'),const FieldSpec('role','Spécialité'),const FieldSpec('rate','Tarif',numeric:true),const FieldSpec('todayTask','Tâche du jour'),const FieldSpec('payType','Type paiement')],w,(v)=>a.save('workers',v,id:w['id'] as String)),child:const Text('Modifier')),TextButton(onPressed:()=>confirmDelete(context,()=>a.remove('workers',w['id'] as String)),child:const Text('Supprimer',style:TextStyle(color:red)))])
- ])))),
- section('Journal quotidien'),Text('${a.journal.length} pointages enregistrés',style:const TextStyle(color:Color(0xFF7890B0),fontSize:12))
- ]));}
+class WorkersScreen extends StatelessWidget {
+  const WorkersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AppProvider>(
+      builder: (context, a, _) {
+        return Page(
+          title: 'Ouvriers & Journal (${a.workers.length})',
+          action: addButton('Ouvrier', () {
+            if (a.projects.isEmpty) return;
+            editDialog(context, 'Ajouter ouvrier', [
+              const FieldSpec('name', 'Nom'), const FieldSpec('role', 'Spécialité'),
+              const FieldSpec('rate', 'Tarif / salaire DT', numeric: true),
+              const FieldSpec('todayTask', 'Tâche du jour'),
+              const FieldSpec('payType', 'Type paiement', initial: 'journalier'),
+            ], null, (values) => a.save('workers', {
+              'id': 'w${DateTime.now().millisecondsSinceEpoch}',
+              'siteId': a.projects.first['id'], 'statusToday': 'present',
+              'daysWorkedThisMonth': 0, ...values,
+            }));
+          }),
+          child: Column(children: [
+            ...a.workers.map((worker) => Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Expanded(child: Text('${worker['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                      badge(worker['statusToday'] == 'present' ? 'P' : worker['statusToday'] == 'half' ? '1/2' : 'A',
+                        worker['statusToday'] == 'present' ? green : worker['statusToday'] == 'half' ? amber : red),
+                    ]),
+                    Text('${worker['role']} • ${projectName(a, worker['siteId'])}', style: const TextStyle(color: Color(0xFF7890B0), fontSize: 11)),
+                    const SizedBox(height: 6),
+                    Text('📝 ${worker['todayTask']}', style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
+                    const SizedBox(height: 5),
+                    Row(children: [
+                      Text('Tarif : ${dt(worker['rate'] as num)} DT', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                      const Spacer(),
+                      ...['present', 'half', 'absent'].map((status) {
+                        final label = status == 'present' ? 'P' : status == 'half' ? '1/2' : 'A';
+                        final statusColor = status == 'present' ? green : status == 'half' ? amber : red;
+                        return Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: OutlinedButton(
+                            onPressed: () => markWorker(context, a, worker, status),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: worker['statusToday'] == status ? statusColor.withValues(alpha: .25) : surface,
+                              minimumSize: const Size(40, 30),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                            ),
+                            child: Text(label, style: const TextStyle(fontSize: 11)),
+                          ),
+                        );
+                      }),
+                    ]),
+                    Row(children: [
+                      TextButton(onPressed: () => showJournal(context, a, worker), child: const Text('Journal')),
+                      TextButton(
+                        onPressed: () => editDialog(context, 'Modifier ouvrier', [
+                          const FieldSpec('name', 'Nom'), const FieldSpec('role', 'Spécialité'),
+                          const FieldSpec('rate', 'Tarif', numeric: true), const FieldSpec('todayTask', 'Tâche du jour'),
+                          const FieldSpec('payType', 'Type paiement'),
+                        ], worker, (values) => a.save('workers', values, id: worker['id'] as String)),
+                        child: const Text('Modifier'),
+                      ),
+                      TextButton(
+                        onPressed: () => confirmDelete(context, () => a.remove('workers', worker['id'] as String)),
+                        child: const Text('Supprimer', style: TextStyle(color: red)),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+            )),
+            section('Journal quotidien'),
+            Text('${a.journal.length} pointages enregistrés', style: const TextStyle(color: Color(0xFF7890B0), fontSize: 12)),
+          ]),
+        );
+      },
+    );
+  }
 }
+
 Future<void> markWorker(BuildContext context,AppProvider a,Map<String,Object?> w,String status) async {
  final task=TextEditingController(text:w['todayTask']?.toString()??'');
  await showDialog(context:context,builder:(c)=>AlertDialog(backgroundColor:card,title:Text('Pointage • ${w['name']}'),content:TextField(controller:task,maxLines:3,decoration:const InputDecoration(labelText:'Tâche / commentaire')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Annuler')),FilledButton(onPressed:()async{await a.attendance(w,status,task.text);if(c.mounted)Navigator.pop(c);},child:const Text('Enregistrer'))]));
