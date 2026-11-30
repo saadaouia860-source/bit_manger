@@ -3,15 +3,20 @@ plugins {
     id "org.jetbrains.kotlin.android"
     id "dev.flutter.flutter-gradle-plugin"
 }
+
 android {
     namespace "com.example.batimanager"
     compileSdk flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
     defaultConfig {
         applicationId "com.example.batimanager"
         minSdk flutter.minSdkVersion
@@ -19,5 +24,21 @@ android {
         versionCode 1
         versionName "1.0.0"
     }
+
+    // This app is distributed directly as an APK for the university project.
+    // Sign the release variant with the runner's Android debug keystore so
+    // the APK is installable without requiring private signing secrets.
+    // For long-term Play Store publishing, replace this with a private,
+    // persistent upload/release keystore stored in GitHub Actions secrets.
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
 }
-flutter { source "../.." }
+
+flutter {
+    source "../.."
+}
