@@ -422,8 +422,8 @@ class ProjectsScreen extends StatelessWidget {
         ];
         return Page(
           title: 'Chantiers (${a.projects.length})',
-          action: addButton('Nouveau', () => editDialog(context, 'Nouveau chantier', projectFields, null, (values) {
-            a.save('projects', {
+          action: addButton('Nouveau', () => editDialog(context, 'Nouveau chantier', projectFields, null, (values) async {
+            await a.save('projects', {
               'id': 'c${DateTime.now().millisecondsSinceEpoch}',
               ...values,
               'startDate': DateTime.now().toIso8601String().substring(0, 10),
@@ -606,9 +606,35 @@ Future<void> markWorker(BuildContext context,AppProvider a,Map<String,Object?> w
  await showDialog(context:context,builder:(c)=>AlertDialog(backgroundColor:card,title:Text('Pointage • ${w['name']}'),content:TextField(controller:task,maxLines:3,decoration:const InputDecoration(labelText:'Tâche / commentaire')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Annuler')),FilledButton(onPressed:()async{await a.attendance(w,status,task.text);if(c.mounted)Navigator.pop(c);},child:const Text('Enregistrer'))]));
  task.dispose();
 }
-Future<void> showJournal(BuildContext context,AppProvider a,Map<String,Object?> w) async {
- final rows=a.journal.where((j)=>j['workerId']==w['id']).toList();
- await showModalBottomSheet(context:context,backgroundColor:card,isScrollControlled:true,builder:(c)=>SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Journal • ${w['name']}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:18)),const SizedBox(height:12),if(rows.isEmpty)empty('Aucun historique') else ...rows.map((j)=>ListTile(contentPadding:EdgeInsets.zero,title:Text('${j['date']} • ${j['status']}',style:const TextStyle(fontSize:12)),subtitle:Text('${j['task']}',style:const TextStyle(fontSize:11)),trailing:Text('${dt(j['dayPay'] as num)} DT')))]))));
+Future<void> showJournal(BuildContext context, AppProvider a, Map<String, Object?> worker) async {
+  final rows = a.journal.where((entry) => entry['workerId'] == worker['id']).toList();
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: card,
+    isScrollControlled: true,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Journal • ${worker['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            const SizedBox(height: 12),
+            if (rows.isEmpty)
+              empty('Aucun historique')
+            else
+              ...rows.map((entry) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${entry['date']} • ${entry['status']}', style: const TextStyle(fontSize: 12)),
+                subtitle: Text('${entry['task']}', style: const TextStyle(fontSize: 11)),
+                trailing: Text('${dt(entry['dayPay'] as num)} DT'),
+              )),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class InvoicesScreen extends StatelessWidget { const InvoicesScreen({super.key});
